@@ -1,6 +1,6 @@
+from tkinter import messagebox
 import random
 import tkinter as tk
-from tkinter import messagebox
 
 WORDS = {
     "Everyday": [
@@ -68,34 +68,20 @@ class UndercoverApp:
         self.custom_words = []
         self.build_setup()
 
-    def clear(self):
-        for widget in self.root.winfo_children():
-            widget.destroy()
-
-    def frame(self, parent, **kwargs):
-        return tk.Frame(parent, bg=kwargs.get("bg", PANEL), **{k: v for k, v in kwargs.items() if k != "bg"})
-
-    def label(self, parent, text, size=12, color=TEXT, weight="normal", **kwargs):
-        return tk.Label(parent, text=text, bg=kwargs.pop("bg", parent.cget("bg")), fg=color,
-                        font=("Segoe UI", size, weight), **kwargs)
-
-    def button(self, parent, text, command, primary=True, width=None):
-        color = ACCENT if primary else PANEL_2
-        hover = ACCENT_HOVER if primary else "#263654"
-        b = tk.Button(parent, text=text, command=command, bg=color, fg=TEXT,
-                      activebackground=hover, activeforeground=TEXT, relief="flat",
-                      bd=0, cursor="hand2", font=("Segoe UI", 11, "bold"),
-                      padx=20, pady=12, width=width)
-        b.bind("<Enter>", lambda e: b.configure(bg=hover))
-        b.bind("<Leave>", lambda e: b.configure(bg=color))
-        return b
-
-    def heading(self, title, subtitle):
-        top = self.frame(self.root, bg=BG)
-        top.pack(fill="x", padx=42, pady=(30, 18))
-        self.label(top, "UNDERCOVER", 10, ACCENT, "bold").pack(anchor="w")
-        self.label(top, title, 27, TEXT, "bold").pack(anchor="w", pady=(5, 2))
-        self.label(top, subtitle, 11, MUTED).pack(anchor="w")
+    def add_player(self):
+        name = self.name_entry.get().strip()
+        if not name:
+            return
+        if name.lower() in [p.lower() for p in self.players]:
+            messagebox.showwarning("Already added", "That player name is already in the list.")
+            return
+        if len(self.players) >= 20:
+            messagebox.showwarning("Player limit", "This game supports up to 20 players.")
+            return
+        self.players.append(name)
+        self.refresh_players()
+        self.name_entry.delete(0, "end")
+        self.name_entry.insert(0, f"Player {len(self.players) + 1}")
 
     def build_setup(self):
         self.clear()
@@ -148,20 +134,41 @@ class UndercoverApp:
         self.button(right, "START GAME  →", self.start_game, True).pack(fill="x", padx=22, side="bottom", pady=(0, 20))
         self.label(right, "Pass the device only when the screen says so.", 9, MUTED).pack(anchor="w", padx=22, side="bottom", pady=(0, 12))
 
-    def add_player(self):
-        name = self.name_entry.get().strip()
-        if not name:
-            return
-        if name.lower() in [p.lower() for p in self.players]:
-            messagebox.showwarning("Already added", "That player name is already in the list.")
-            return
-        if len(self.players) >= 20:
-            messagebox.showwarning("Player limit", "This game supports up to 20 players.")
-            return
-        self.players.append(name)
-        self.refresh_players()
-        self.name_entry.delete(0, "end")
-        self.name_entry.insert(0, f"Player {len(self.players) + 1}")
+    def button(self, parent, text, command, primary=True, width=None):
+        color = ACCENT if primary else PANEL_2
+        hover = ACCENT_HOVER if primary else "#263654"
+        b = tk.Button(parent, text=text, command=command, bg=color, fg=TEXT,
+                      activebackground=hover, activeforeground=TEXT, relief="flat",
+                      bd=0, cursor="hand2", font=("Segoe UI", 11, "bold"),
+                      padx=20, pady=12, width=width)
+        b.bind("<Enter>", lambda e: b.configure(bg=hover))
+        b.bind("<Leave>", lambda e: b.configure(bg=color))
+        return b
+
+    def clear(self):
+        for widget in self.root.winfo_children():
+            widget.destroy()
+
+    def frame(self, parent, **kwargs):
+        return tk.Frame(parent, bg=kwargs.get("bg", PANEL), **{k: v for k, v in kwargs.items() if k != "bg"})
+
+    def heading(self, title, subtitle):
+        top = self.frame(self.root, bg=BG)
+        top.pack(fill="x", padx=42, pady=(30, 18))
+        self.label(top, "UNDERCOVER", 10, ACCENT, "bold").pack(anchor="w")
+        self.label(top, title, 27, TEXT, "bold").pack(anchor="w", pady=(5, 2))
+        self.label(top, subtitle, 11, MUTED).pack(anchor="w")
+
+    def label(self, parent, text, size=12, color=TEXT, weight="normal", **kwargs):
+        return tk.Label(parent, text=text, bg=kwargs.pop("bg", parent.cget("bg")), fg=color,
+                        font=("Segoe UI", size, weight), **kwargs)
+
+    def next_player(self):
+        self.current_index += 1
+        if self.current_index < len(self.players):
+            self.show_pass_screen()
+        else:
+            self.show_discussion()
 
     def refresh_players(self):
         if not hasattr(self, "players_list"):
@@ -169,6 +176,87 @@ class UndercoverApp:
         self.players_list.delete(0, "end")
         for i, name in enumerate(self.players, 1):
             self.players_list.insert("end", f"{i:02d}   {name}")
+
+    def reveal_word(self):
+        self.clear()
+        self.heading("Your secret", "Memorize it. Do not say the word out loud.")
+        card = self.frame(self.root)
+        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
+        idx = self.order[self.current_index]
+        role = self.roles[idx]
+        is_impostor = role == "IMPOSTOR"
+        self.label(card, self.players[idx].upper(), 10, MUTED, "bold").pack(pady=(55, 12))
+        self.label(card, "IMPOSTOR" if is_impostor else role, 32,
+                   RED if is_impostor else GREEN, "bold").pack(pady=8)
+        self.label(card, "You have no word. Blend in!" if is_impostor else "You are not the impostor. Keep it secret.",
+                   11, MUTED).pack(pady=(3, 30))
+        next_text = "HIDE & PASS TO NEXT PLAYER" if self.current_index < len(self.players) - 1 else "HIDE & START DISCUSSION"
+        self.button(card, next_text, self.next_player).pack(pady=8)
+        self.label(card, "Your word will disappear before the next player sees the screen.", 9, MUTED,
+                   wraplength=420).pack(pady=(18, 0))
+
+    def show_discussion(self):
+        self.clear()
+        self.heading("Discussion time", "Take turns giving a one-word clue. Don't make it too obvious.")
+        card = self.frame(self.root)
+        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
+        self.label(card, "EVERYONE HAS SEEN THEIR ROLE", 10, ACCENT, "bold").pack(pady=(52, 12))
+        self.label(card, "Describe the word", 26, TEXT, "bold").pack(pady=5)
+        self.label(card, "Go around the group. Listen carefully to everyone's clues.", 11, MUTED).pack(pady=5)
+        self.label(card, f"{len(self.players)} players  •  {self.impostor_count} impostor(s)  •  {self.category}",
+                   10, MUTED).pack(pady=(14, 28))
+        self.button(card, "GO TO VOTING  →", self.show_vote).pack(pady=8)
+        self.button(card, "NEW GAME", self.build_setup, False).pack(pady=8)
+
+    def show_pass_screen(self):
+        self.clear()
+        self.heading("Pass the phone", "Keep the screen facing you. Don't let anyone peek.")
+        card = self.frame(self.root)
+        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
+        idx = self.order[self.current_index]
+        name = self.players[idx]
+        self.label(card, f"PLAYER {self.current_index + 1} OF {len(self.players)}", 10, ACCENT, "bold").pack(pady=(55, 12))
+        self.label(card, name, 29, TEXT, "bold").pack(pady=4)
+        self.label(card, "Pass the device to this player.", 12, MUTED).pack(pady=(3, 28))
+        self.button(card, "I'M READY — SHOW MY WORD", self.reveal_word).pack(pady=8)
+        self.label(card, "Make sure nobody else is looking.", 9, MUTED).pack(pady=(18, 0))
+
+    def show_results(self):
+        chosen = [self.players[i] for i, v in enumerate(self.vote_vars) if v.get()]
+        if not chosen:
+            messagebox.showwarning("No votes selected", "Select at least one suspected player.")
+            return
+        impostors = [self.players[i] for i, role in enumerate(self.roles) if role == "IMPOSTOR"]
+        caught = set(chosen) == set(impostors)
+        self.clear()
+        self.heading("The reveal", "Time to find out who was hiding in plain sight.")
+        card = self.frame(self.root)
+        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
+        self.label(card, "THE SECRET WORD WAS", 10, MUTED, "bold").pack(pady=(42, 8))
+        self.label(card, self.secret_word, 29, GREEN, "bold").pack(pady=3)
+        self.label(card, "THE IMPOSTOR" if len(impostors) == 1 else "THE IMPOSTORS", 10, MUTED, "bold").pack(pady=(24, 8))
+        self.label(card, ", ".join(impostors), 20, RED, "bold").pack(pady=3)
+        self.label(card, "Correctly identified!" if caught else "The group didn't identify every impostor.",
+                   12, GREEN if caught else RED, "bold").pack(pady=(18, 24))
+        self.label(card, "Your votes: " + ", ".join(chosen), 10, MUTED, wraplength=500).pack(pady=4)
+        self.button(card, "PLAY AGAIN", self.build_setup).pack(pady=(25, 8))
+        self.button(card, "CLOSE GAME", self.root.destroy, False).pack(pady=5)
+
+    def show_vote(self):
+        self.clear()
+        self.heading("Who is the impostor?", "Discuss, then select the player or players you suspect.")
+        area = self.frame(self.root)
+        area.pack(fill="both", expand=True, padx=110, pady=(0, 25))
+        self.label(area, "Choose your suspects", 15, TEXT, "bold").pack(anchor="w", pady=(15, 10))
+        self.vote_vars = []
+        for name in self.players:
+            var = tk.BooleanVar(value=False)
+            self.vote_vars.append(var)
+            tk.Checkbutton(area, text=name, variable=var, bg=PANEL, fg=TEXT,
+                           selectcolor=PANEL_2, activebackground=PANEL, activeforeground=TEXT,
+                           font=("Segoe UI", 11)).pack(anchor="w", pady=4)
+        self.button(area, "REVEAL RESULTS", self.show_results).pack(fill="x", pady=(22, 8))
+        self.button(area, "BACK TO DISCUSSION", self.show_discussion, False).pack(fill="x")
 
     def start_game(self):
         if len(self.players) < 3:
@@ -192,94 +280,6 @@ class UndercoverApp:
         random.shuffle(self.order)
         self.current_index = 0
         self.show_pass_screen()
-
-    def show_pass_screen(self):
-        self.clear()
-        self.heading("Pass the phone", "Keep the screen facing you. Don't let anyone peek.")
-        card = self.frame(self.root)
-        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
-        idx = self.order[self.current_index]
-        name = self.players[idx]
-        self.label(card, f"PLAYER {self.current_index + 1} OF {len(self.players)}", 10, ACCENT, "bold").pack(pady=(55, 12))
-        self.label(card, name, 29, TEXT, "bold").pack(pady=4)
-        self.label(card, "Pass the device to this player.", 12, MUTED).pack(pady=(3, 28))
-        self.button(card, "I'M READY — SHOW MY WORD", self.reveal_word).pack(pady=8)
-        self.label(card, "Make sure nobody else is looking.", 9, MUTED).pack(pady=(18, 0))
-
-    def reveal_word(self):
-        self.clear()
-        self.heading("Your secret", "Memorize it. Do not say the word out loud.")
-        card = self.frame(self.root)
-        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
-        idx = self.order[self.current_index]
-        role = self.roles[idx]
-        is_impostor = role == "IMPOSTOR"
-        self.label(card, self.players[idx].upper(), 10, MUTED, "bold").pack(pady=(55, 12))
-        self.label(card, "IMPOSTOR" if is_impostor else role, 32,
-                   RED if is_impostor else GREEN, "bold").pack(pady=8)
-        self.label(card, "You have no word. Blend in!" if is_impostor else "You are not the impostor. Keep it secret.",
-                   11, MUTED).pack(pady=(3, 30))
-        next_text = "HIDE & PASS TO NEXT PLAYER" if self.current_index < len(self.players) - 1 else "HIDE & START DISCUSSION"
-        self.button(card, next_text, self.next_player).pack(pady=8)
-        self.label(card, "Your word will disappear before the next player sees the screen.", 9, MUTED,
-                   wraplength=420).pack(pady=(18, 0))
-
-    def next_player(self):
-        self.current_index += 1
-        if self.current_index < len(self.players):
-            self.show_pass_screen()
-        else:
-            self.show_discussion()
-
-    def show_discussion(self):
-        self.clear()
-        self.heading("Discussion time", "Take turns giving a one-word clue. Don't make it too obvious.")
-        card = self.frame(self.root)
-        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
-        self.label(card, "EVERYONE HAS SEEN THEIR ROLE", 10, ACCENT, "bold").pack(pady=(52, 12))
-        self.label(card, "Describe the word", 26, TEXT, "bold").pack(pady=5)
-        self.label(card, "Go around the group. Listen carefully to everyone's clues.", 11, MUTED).pack(pady=5)
-        self.label(card, f"{len(self.players)} players  •  {self.impostor_count} impostor(s)  •  {self.category}",
-                   10, MUTED).pack(pady=(14, 28))
-        self.button(card, "GO TO VOTING  →", self.show_vote).pack(pady=8)
-        self.button(card, "NEW GAME", self.build_setup, False).pack(pady=8)
-
-    def show_vote(self):
-        self.clear()
-        self.heading("Who is the impostor?", "Discuss, then select the player or players you suspect.")
-        area = self.frame(self.root)
-        area.pack(fill="both", expand=True, padx=110, pady=(0, 25))
-        self.label(area, "Choose your suspects", 15, TEXT, "bold").pack(anchor="w", pady=(15, 10))
-        self.vote_vars = []
-        for name in self.players:
-            var = tk.BooleanVar(value=False)
-            self.vote_vars.append(var)
-            tk.Checkbutton(area, text=name, variable=var, bg=PANEL, fg=TEXT,
-                           selectcolor=PANEL_2, activebackground=PANEL, activeforeground=TEXT,
-                           font=("Segoe UI", 11)).pack(anchor="w", pady=4)
-        self.button(area, "REVEAL RESULTS", self.show_results).pack(fill="x", pady=(22, 8))
-        self.button(area, "BACK TO DISCUSSION", self.show_discussion, False).pack(fill="x")
-
-    def show_results(self):
-        chosen = [self.players[i] for i, v in enumerate(self.vote_vars) if v.get()]
-        if not chosen:
-            messagebox.showwarning("No votes selected", "Select at least one suspected player.")
-            return
-        impostors = [self.players[i] for i, role in enumerate(self.roles) if role == "IMPOSTOR"]
-        caught = set(chosen) == set(impostors)
-        self.clear()
-        self.heading("The reveal", "Time to find out who was hiding in plain sight.")
-        card = self.frame(self.root)
-        card.pack(expand=True, fill="both", padx=110, pady=(0, 60))
-        self.label(card, "THE SECRET WORD WAS", 10, MUTED, "bold").pack(pady=(42, 8))
-        self.label(card, self.secret_word, 29, GREEN, "bold").pack(pady=3)
-        self.label(card, "THE IMPOSTOR" if len(impostors) == 1 else "THE IMPOSTORS", 10, MUTED, "bold").pack(pady=(24, 8))
-        self.label(card, ", ".join(impostors), 20, RED, "bold").pack(pady=3)
-        self.label(card, "Correctly identified!" if caught else "The group didn't identify every impostor.",
-                   12, GREEN if caught else RED, "bold").pack(pady=(18, 24))
-        self.label(card, "Your votes: " + ", ".join(chosen), 10, MUTED, wraplength=500).pack(pady=4)
-        self.button(card, "PLAY AGAIN", self.build_setup).pack(pady=(25, 8))
-        self.button(card, "CLOSE GAME", self.root.destroy, False).pack(pady=5)
 
 
 if __name__ == "__main__":
